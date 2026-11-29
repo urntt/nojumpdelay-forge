@@ -1,0 +1,112 @@
+import net.fabricmc.loom.task.RunGameTask
+import org.apache.commons.lang3.SystemUtils
+
+plugins {
+    idea
+    java
+    id("gg.essential.loom")
+    id("dev.architectury.architectury-pack200")
+}
+
+val mod_version: String by project
+val minecraft_version: String by project
+val forge_version: String by project
+val mcp_mappings: String by project
+val java_version: String by project
+val junit_version: String by project
+
+val modId = rootProject.name
+val accessTransformerFile = file("src/main/resources/accesstransformer.cfg")
+val gameTestRunDir = "build/run/clientGameTest"
+
+version = "$mod_version+$minecraft_version"
+
+java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(java_version))
+}
+
+// Forge discovers a development mod's assets next to its classes.
+sourceSets.main {
+    output.setResourcesDir(sourceSets.main.flatMap { it.java.classesDirectory })
+}
+
+// A development-only mod that runs the client game tests; only the runClientGameTest task loads it.
+val gametest: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
+}
+
+loom {
+    runConfigs {
+        "client" {
+            if (SystemUtils.IS_OS_MAC_OSX) {
+                // This argument causes a crash on macOS.
+                vmArgs.remove("-XstartOnFirstThread")
+            }
+        }
+        remove(getByName("server"))
+        create("clientGameTest") {
+            client()
+            name("Client Game Test")
+            source(gametest)
+            runDir(gameTestRunDir)
+            // Large enough for the whole configuration screen at GUI scale 2 in the screenshots.
+            programArgs("--width", "1280", "--height", "720")
+            isIdeConfigGenerated = false
+        }
+    }
+    forge {
+        pack200Provider.set(dev.architectury.pack200.java.Pack200Adapter())
+        accessTransformer(accessTransformerFile)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:$minecraft_version")
+    mappings("de.oceanlabs.mcp:mcp_stable:$mcp_mappings")
+    forge("net.minecraftforge:forge:$forge_version")
+
+    testImplementation(platform("org.junit:junit-bom:$junit_version"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.withType<JavaCompile> {
+    options.encoding = "UTF-8"
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+// Start every game test run from a fresh installation, so the tests see the real defaults.
+val cleanClientGameTestRun by tasks.registering(Delete::class) {
+    delete(gameTestRunDir)
+}
+tasks.withType<RunGameTask>().matching { it.name == "runClientGameTest" }.configureEach {
+    dependsOn(cleanClientGameTestRun)
+}
+
+tasks.processResources {
+    val properties = mapOf("version" to project.version, "minecraft_version" to minecraft_version)
+    inputs.properties(properties)
+    filesMatching(listOf("mcmod.info", "version.properties")) {
+        expand(properties)
+    }
+    rename(accessTransformerFile.name, "META-INF/${modId}_at.cfg")
+}
+
+tasks.jar {
+    // Only the remapped jar belongs in build/libs.
+    archiveClassifier.set("dev")
+    destinationDirectory.set(layout.buildDirectory.dir("intermediates"))
+    manifest.attributes("FMLAT" to "${modId}_at.cfg")
+}
+
+tasks.remapJar {
+    archiveClassifier.set("")
+}
