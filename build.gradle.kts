@@ -83,6 +83,12 @@ tasks.test {
     useJUnitPlatform()
 }
 
+tasks.withType<RunGameTask>().configureEach {
+    // On CI, Loom would wrap the game in its own xvfb-run call, which fails to launch Forge 1.8.9. Headless runs
+    // use an outer xvfb-run instead, as the README and the build workflow do.
+    useXvfb.set(false)
+}
+
 // Start every game test run from a fresh installation, so the tests see the real defaults.
 val cleanClientGameTestRun by tasks.registering(Delete::class) {
     delete(gameTestRunDir)
