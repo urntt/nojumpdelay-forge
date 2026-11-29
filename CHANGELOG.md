@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0+1.8.9] - 2026-11-29
+
 ### Added
 
 - Remove the local player's jump cooldown on Minecraft 1.8.9 with Forge, so holding the jump key jumps again as soon as the player lands. The features match [nojumpdelay](https://github.com/urntt/nojumpdelay) `1.1.0+26.3` for Fabric.
