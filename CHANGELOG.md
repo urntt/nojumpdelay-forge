@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0+1.8.9] - 2026-12-03
+
 ### Added
 
 - Add a configuration mode as the first button of the configuration screen. **Disabled** keeps the jump cooldown and makes the toggle key change nothing, **Custom** uses the mod's own settings, and **OneConfig** uses the setting in OneConfig.
