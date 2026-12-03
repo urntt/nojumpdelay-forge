@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Until a configuration mode is chosen, OneConfig mode applies when OneConfig is installed, and custom mode otherwise.
 - The configuration screen shows the defaults, reset, and multiplayer settings two per row and only lets you change the settings in custom mode. In the other modes it shows the values that apply.
 - The multiplayer mode's tooltip now warns that servers with anti-cheat may set you back, kick you, or ban you.
+- New mod icon, the same as nojumpdelay's for Fabric: a runner that takes off again as soon as it lands.
 
 ## [1.0.0+1.8.9] - 2026-11-29
 

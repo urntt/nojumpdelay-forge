@@ -6,7 +6,7 @@ Instructions for AI coding agents working in this repository. `CLAUDE.md` import
 
 `nojumpdelay` is a client-side [Forge](https://files.minecraftforge.net/) mod for Minecraft: Java Edition 1.8.9 that removes the local player's jump cooldown (the `EntityLivingBase.jumpTicks` timer).
 
-It is the 1.8.9 Forge counterpart of [urntt/nojumpdelay](https://github.com/urntt/nojumpdelay), the Fabric mod for current Minecraft versions. The first version ported the behavior of nojumpdelay `1.1.0+26.3`; the configuration modes, the configuration screen, and the optional OneConfig integration follow nojumpdelay `1.2.0+26.3`, which models them on [urntt/noclip](https://github.com/urntt/noclip). Consult those repositories for the intended behavior and keep the mods consistent where they overlap; their code targets a different loader and Minecraft version, so port the logic rather than copying files.
+It is the 1.8.9 Forge counterpart of [urntt/nojumpdelay](https://github.com/urntt/nojumpdelay), the Fabric mod for current Minecraft versions. The first version ported the behavior of nojumpdelay `1.1.0+26.3`; the configuration modes, the configuration screen, the optional OneConfig integration, and the icon follow nojumpdelay `1.2.0+26.3`, which models them on [urntt/noclip](https://github.com/urntt/noclip). Consult those repositories for the intended behavior and keep the mods consistent where they overlap; their code targets a different loader and Minecraft version, so port the logic rather than copying files.
 
 ## Project decisions
 
@@ -78,6 +78,7 @@ The mod version itself follows [Semantic Versioning](https://semver.org/); the `
 
 - Language: Java only.
 - Source sets: `src/main` holds the mod, `src/test` the JUnit tests, and `src/gametest` a development-only test mod that only the `runClientGameTest` task loads. Forge finds a development mod's assets next to its classes, so the build puts resources into the classes directory. The game test's `ConfigScreenAccess` lives in the `config` package to reach the configuration screen's package-private button accessor.
+- The icon is the same as nojumpdelay's: the hair clip and runner pictogram shared with noclip, with the runner in mid-air above the ground at the end of a trail of hops. Each hop takes off again where the one before it landed, and older hops are fainter. Its source is `art/icon.svg`. `src/main/resources/assets/nojumpdelay/icon.png` is rendered from it at 512 x 512 pixels with a transparent background; render it again whenever the SVG changes, and keep both identical to nojumpdelay's.
 
 ### Testing
 
