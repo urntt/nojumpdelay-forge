@@ -14,6 +14,12 @@ val forge_version: String by project
 val mcp_mappings: String by project
 val java_version: String by project
 val junit_version: String by project
+val oneconfig_version: String by project
+val oneconfig_wrapper_version: String by project
+
+// With -PoneConfigRuntime=true, the development client and the client game test run with OneConfig installed.
+val oneConfigRuntime = providers.gradleProperty("oneConfigRuntime").map { it.toBoolean() }.getOrElse(false)
+val oneConfigTweaker = "cc.polyfrost.oneconfig.loader.stage0.LaunchWrapperTweaker"
 
 val modId = rootProject.name
 val accessTransformerFile = file("src/main/resources/accesstransformer.cfg")
@@ -43,6 +49,9 @@ loom {
                 // This argument causes a crash on macOS.
                 vmArgs.remove("-XstartOnFirstThread")
             }
+            if (oneConfigRuntime) {
+                programArgs("--tweakClass", oneConfigTweaker)
+            }
         }
         remove(getByName("server"))
         create("clientGameTest") {
@@ -52,6 +61,9 @@ loom {
             runDir(gameTestRunDir)
             // Large enough for the whole configuration screen at GUI scale 2 in the screenshots.
             programArgs("--width", "1280", "--height", "720")
+            if (oneConfigRuntime) {
+                programArgs("--tweakClass", oneConfigTweaker)
+            }
             isIdeConfigGenerated = false
         }
     }
@@ -63,12 +75,26 @@ loom {
 
 repositories {
     mavenCentral()
+    maven("https://repo.polyfrost.org/releases") {
+        content {
+            includeGroup("cc.polyfrost")
+        }
+    }
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:$minecraft_version")
     mappings("de.oceanlabs.mcp:mcp_stable:$mcp_mappings")
     forge("net.minecraftforge:forge:$forge_version")
+
+    // OneConfig is optional: compile against its config API only. Players install it themselves.
+    modCompileOnly("cc.polyfrost:oneconfig-1.8.9-forge:$oneconfig_version") {
+        isTransitive = false
+    }
+    if (oneConfigRuntime) {
+        // Polyfrost's launch wrapper downloads and loads OneConfig when the game starts.
+        runtimeOnly("cc.polyfrost:oneconfig-wrapper-launchwrapper:$oneconfig_wrapper_version")
+    }
 
     testImplementation(platform("org.junit:junit-bom:$junit_version"))
     testImplementation("org.junit.jupiter:junit-jupiter")

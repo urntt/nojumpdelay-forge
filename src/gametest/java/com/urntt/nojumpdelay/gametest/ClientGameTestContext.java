@@ -20,6 +20,8 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.Language;
 import net.minecraft.client.resources.LanguageManager;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
@@ -130,6 +132,19 @@ final class ClientGameTestContext {
 		this.waitTicks(1);
 	}
 
+	/**
+	 * Waits until the client has run every task queued with {@link Minecraft#addScheduledTask} so far, which includes
+	 * the packets it has received. The test thread holds no lock, so waiting on the game's queue is safe here.
+	 */
+	void waitForScheduledTasks() {
+		try {
+			this.minecraft.addScheduledTask(() -> {
+			}).get(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+		} catch (InterruptedException | ExecutionException | TimeoutException e) {
+			throw new AssertionError("the client's scheduled tasks did not finish", e);
+		}
+	}
+
 	void waitFor(final String description, final Predicate<Minecraft> condition) {
 		long deadline = System.currentTimeMillis() + TIMEOUT_MILLIS;
 		while (!this.computeOnClient(condition::test)) {
@@ -200,11 +215,23 @@ final class ClientGameTestContext {
 				&& client.currentScreen == null && client.thePlayer.onGround);
 	}
 
-	/** Leaves the world the way the pause menu's "Save and Quit to Title" button does. */
+	/**
+	 * Leaves the world like the pause menu's "Save and Quit to Title" button, but in a different order. The pause menu
+	 * closes the connection first, and the integrated server then shuts itself down because its owner left; if it
+	 * starts doing so before {@code loadWorld} asks it to stop, the task {@code loadWorld} queues on the server never
+	 * runs and the client waits forever. So this stops reading packets, lets the client handle the ones it already
+	 * read while the world still exists, stops the server with {@code loadWorld}, and only then closes the connection,
+	 * which still reports the disconnect to mods.
+	 */
 	void leaveWorld() {
+		this.runOnClient(client -> client.getNetHandler().getNetworkManager().disableAutoRead());
+		this.waitForScheduledTasks();
+		this.waitTick();
+		this.waitForScheduledTasks();
 		this.runOnClient(client -> {
-			client.theWorld.sendQuittingDisconnectingPacket();
+			NetworkManager connection = client.getNetHandler().getNetworkManager();
 			client.loadWorld(null);
+			connection.closeChannel(new ChatComponentText("Quitting"));
 			client.displayGuiScreen(new GuiMainMenu());
 		});
 		this.waitFor("the title screen", client -> client.theWorld == null && client.currentScreen instanceof GuiMainMenu);

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add a configuration mode as the first button of the configuration screen. **Disabled** keeps the jump cooldown and makes the toggle key change nothing, **Custom** uses the mod's own settings, and **OneConfig** uses the setting in OneConfig.
+- Add optional [OneConfig](https://modrinth.com/mod/oneconfig) support for OneConfig 0.2.2, the version for Forge 1.8.9. OneConfig manages the mod's toggle on its card in OneConfig's mod list, which is off by default. It has no defaults, reset rules, or multiplayer settings: once the mod is turned on there, it applies in singleplayer and on every server, and OneConfig profiles take the place of server lists. In OneConfig mode, the toggle key changes OneConfig's setting, and the configuration screen's **Open in OneConfig** button opens OneConfig's mod list.
+
+### Changed
+
+- The mod is now off by default, and so are the singleplayer and server defaults. Settings from earlier versions are kept.
+- Until a configuration mode is chosen, OneConfig mode applies when OneConfig is installed, and custom mode otherwise.
+- The configuration screen shows the defaults, reset, and multiplayer settings two per row and only lets you change the settings in custom mode. In the other modes it shows the values that apply.
+- The multiplayer mode's tooltip now warns that servers with anti-cheat may set you back, kick you, or ban you.
+
 ## [1.0.0+1.8.9] - 2026-11-29
 
 ### Added

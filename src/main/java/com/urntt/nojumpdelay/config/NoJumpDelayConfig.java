@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.urntt.nojumpdelay.NoJumpDelay;
+import com.urntt.nojumpdelay.compat.OneConfigBridge;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,13 +13,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * The mod's settings, persisted as JSON. Every change is written to disk immediately.
+ * The mod's own settings and the configuration mode, persisted as JSON. Every change is written to disk immediately.
  */
-public final class NoJumpDelayConfig {
+public final class NoJumpDelayConfig implements EditableSettings {
 	private static final Logger LOGGER = LogManager.getLogger(NoJumpDelay.MOD_ID);
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -66,19 +68,82 @@ public final class NoJumpDelayConfig {
 		return config;
 	}
 
-	/** The current state of the feature, as toggled by the key binding. */
-	public boolean isEnabled() {
+	/**
+	 * The mode the player chose, which may name OneConfig even while OneConfig is not installed, or {@code null} until
+	 * the player chooses one.
+	 */
+	public ConfigMode storedMode() {
+		return this.settings.mode;
+	}
+
+	/**
+	 * The mode that applies. Until the player chooses one, OneConfig manages the mod while it is available. OneConfig
+	 * mode falls back to the custom settings while OneConfig is not available.
+	 */
+	public ConfigMode effectiveMode() {
+		boolean oneConfig = OneConfigBridge.isAvailable();
+		ConfigMode mode = this.settings.mode;
+		if (mode == null) {
+			return oneConfig ? ConfigMode.ONECONFIG : ConfigMode.CUSTOM;
+		}
+		return mode == ConfigMode.ONECONFIG && !oneConfig ? ConfigMode.CUSTOM : mode;
+	}
+
+	public void setMode(final ConfigMode mode) {
+		this.settings.mode = mode;
+		this.save();
+	}
+
+	/** The settings that apply in the {@linkplain #effectiveMode() effective mode}. */
+	public NoJumpDelaySettings effective() {
+		switch (this.effectiveMode()) {
+			case DISABLED:
+				return NoJumpDelayValues.DISABLED;
+			case ONECONFIG:
+				return this.oneConfigOrOwn();
+			case CUSTOM:
+			default:
+				return this;
+		}
+	}
+
+	/**
+	 * The settings the toggle key binding and the reset rules change in the effective mode: none in disabled mode,
+	 * OneConfig's in OneConfig mode, and the mod's own otherwise.
+	 */
+	public Optional<EditableSettings> editable() {
+		switch (this.effectiveMode()) {
+			case DISABLED:
+				return Optional.empty();
+			case ONECONFIG:
+				return Optional.of(this.oneConfigOrOwn());
+			case CUSTOM:
+			default:
+				return Optional.<EditableSettings>of(this);
+		}
+	}
+
+	private EditableSettings oneConfigOrOwn() {
+		Optional<EditableSettings> oneConfig = OneConfigBridge.settings();
+		return oneConfig.isPresent() ? oneConfig.get() : this;
+	}
+
+	@Override
+	public boolean enabled() {
 		return this.settings.enabled;
 	}
 
+	@Override
 	public void setEnabled(final boolean enabled) {
 		this.settings.enabled = enabled;
 		this.save();
 	}
 
-	/** The state a reset restores in singleplayer worlds. */
-	public boolean singleplayerDefault() {
-		return this.settings.singleplayerDefault;
+	@Override
+	public SceneRules sceneRules() {
+		Settings s = this.settings;
+		return new SceneRules(s.singleplayerDefault, s.multiplayerDefault, s.resetOnWorldExit, s.resetOnGameExit,
+				s.multiplayerMode, s.servers);
 	}
 
 	public void setSingleplayerDefault(final boolean singleplayerDefault) {
@@ -86,29 +151,14 @@ public final class NoJumpDelayConfig {
 		this.save();
 	}
 
-	/** The state a reset restores on multiplayer servers that the multiplayer mode allows. */
-	public boolean multiplayerDefault() {
-		return this.settings.multiplayerDefault;
-	}
-
 	public void setMultiplayerDefault(final boolean multiplayerDefault) {
 		this.settings.multiplayerDefault = multiplayerDefault;
 		this.save();
 	}
 
-	/** Whether every world starts from its default state. */
-	public boolean resetOnWorldExit() {
-		return this.settings.resetOnWorldExit;
-	}
-
 	public void setResetOnWorldExit(final boolean resetOnWorldExit) {
 		this.settings.resetOnWorldExit = resetOnWorldExit;
 		this.save();
-	}
-
-	/** Whether the first world after starting the game starts from its default state. */
-	public boolean resetOnGameExit() {
-		return this.settings.resetOnGameExit;
 	}
 
 	public void setResetOnGameExit(final boolean resetOnGameExit) {
@@ -149,20 +199,23 @@ public final class NoJumpDelayConfig {
 	 * The serialized form. Field initializers are the defaults, which also apply to keys missing from the file.
 	 */
 	private static final class Settings {
-		private boolean enabled = true;
-		private boolean singleplayerDefault = true;
-		private boolean multiplayerDefault = true;
-		private boolean resetOnWorldExit = false;
-		private boolean resetOnGameExit = false;
-		private MultiplayerMode multiplayerMode = MultiplayerMode.DISABLED;
-		private List<String> servers = new ArrayList<>();
+		/** The mode the player chose, or {@code null} until then; Gson leaves it out of the file while it is. */
+		private ConfigMode mode;
+		private boolean enabled = NoJumpDelayValues.DEFAULTS.enabled();
+		private boolean singleplayerDefault = SceneRules.DEFAULTS.singleplayerDefault();
+		private boolean multiplayerDefault = SceneRules.DEFAULTS.multiplayerDefault();
+		private boolean resetOnWorldExit = SceneRules.DEFAULTS.resetOnWorldExit();
+		private boolean resetOnGameExit = SceneRules.DEFAULTS.resetOnGameExit();
+		private MultiplayerMode multiplayerMode = SceneRules.DEFAULTS.multiplayerMode();
+		private List<String> servers = new ArrayList<>(SceneRules.DEFAULTS.servers());
 
 		/**
-		 * Replaces values Gson could not map (unknown mode names, a missing list) and tidies the server list.
+		 * Replaces values Gson could not map (unknown multiplayer mode names, a missing list) and tidies the server
+		 * list. An unknown or missing configuration mode stays {@code null}, which counts as no choice.
 		 */
 		private void normalize() {
 			if (this.multiplayerMode == null) {
-				this.multiplayerMode = MultiplayerMode.DISABLED;
+				this.multiplayerMode = SceneRules.DEFAULTS.multiplayerMode();
 			}
 			List<String> entries = new ArrayList<>();
 			if (this.servers != null) {

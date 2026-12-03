@@ -99,8 +99,11 @@ public final class ClientEventHandler {
 				message = Texts.optionStatus(NoJumpDelay.FEATURE_NAME_KEY, false);
 				break;
 			case BLOCKED:
-			default:
 				message = I18n.format(NoJumpDelay.BLOCKED_MESSAGE_KEY);
+				break;
+			case UNAVAILABLE:
+			default:
+				message = I18n.format(NoJumpDelay.UNAVAILABLE_MESSAGE_KEY);
 				break;
 		}
 		// Vanilla 1.8.9 shows action bar messages (chat type 2) through the record overlay.

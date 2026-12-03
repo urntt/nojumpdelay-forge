@@ -17,20 +17,20 @@ public enum MultiplayerMode {
 	@SerializedName("blacklist")
 	BLACKLIST("blacklist");
 
-	private final String name;
+	private final String id;
 
-	MultiplayerMode(final String name) {
-		this.name = name;
+	MultiplayerMode(final String id) {
+		this.id = id;
 	}
 
 	/** Translation key of the mode's name. */
 	public String labelKey() {
-		return "options.nojumpdelay.multiplayer_mode." + this.name;
+		return SettingKeys.MULTIPLAYER_MODE + "." + this.id;
 	}
 
 	/** Translation key of a sentence describing the mode. */
 	public String descriptionKey() {
-		return this.labelKey() + ".description";
+		return this.labelKey() + SettingKeys.DESCRIPTION;
 	}
 
 	/** The mode after this one, wrapping around, as cycled by the configuration screen. */

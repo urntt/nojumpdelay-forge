@@ -1,5 +1,5 @@
-# Build the project, run the unit tests and the client game tests for every
-# push and submitted pull request.
+# Build the project, run the unit tests, and run the client game tests without
+# and with OneConfig for every push and submitted pull request.
 
 name: build
 on: [pull_request, push]
@@ -42,4 +42,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Client game test screenshots
+          path: build/run/clientGameTest/screenshots/
+      # Again with OneConfig, which Polyfrost's launch wrapper downloads when the game starts.
+      - name: run client game tests with OneConfig
+        id: oneconfig_game_tests
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest -PoneConfigRuntime=true
+      - name: capture client game test screenshots with OneConfig
+        if: always() && steps.oneconfig_game_tests.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Client game test screenshots with OneConfig
           path: build/run/clientGameTest/screenshots/
